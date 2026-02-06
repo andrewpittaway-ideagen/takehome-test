@@ -15,65 +15,98 @@ public class MachineApiTests : IClassFixture<WebApplicationFactory<Program>>
         _client = factory.CreateClient();
     }
 
+    #region GET /api/machines Tests
+
     [Fact]
     public async Task GetMachineList_ReturnsSuccessStatusCode()
     {
-        // Act
         var response = await _client.GetAsync("/api/machines");
-
-        // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
     public async Task GetMachineList_ReturnsListOfMachines()
     {
-        // Act
         var response = await _client.GetAsync("/api/machines");
         var machines = await response.Content.ReadFromJsonAsync<List<Machine>>();
-
-        // Assert
         Assert.NotNull(machines);
         Assert.NotEmpty(machines);
-        Assert.True(machines.Count > 0);
     }
 
     [Fact]
     public async Task GetMachineList_ReturnsMachinesWithRequiredProperties()
     {
-        // Act
         var response = await _client.GetAsync("/api/machines");
         var machines = await response.Content.ReadFromJsonAsync<List<Machine>>();
-
-        // Assert
         Assert.NotNull(machines);
-        var firstMachine = machines.First();
-        Assert.True(firstMachine.Id > 0);
-        Assert.False(string.IsNullOrEmpty(firstMachine.Name));
-        Assert.False(string.IsNullOrEmpty(firstMachine.SerialNumber));
-        Assert.False(string.IsNullOrEmpty(firstMachine.Manufacturer));
+
+        var first = machines.First();
+        Assert.True(first.Id > 0);
+        Assert.False(string.IsNullOrEmpty(first.Name));
+        Assert.False(string.IsNullOrEmpty(first.SerialNumber));
+        Assert.False(string.IsNullOrEmpty(first.Manufacturer));
     }
 
     [Fact]
     public async Task GetMachineList_ReturnsExpectedNumberOfSeededMachines()
     {
-        // Act
         var response = await _client.GetAsync("/api/machines");
         var machines = await response.Content.ReadFromJsonAsync<List<Machine>>();
-
-        // Assert
-        Assert.NotNull(machines);
         Assert.Equal(5, machines.Count);
     }
 
     [Fact]
     public async Task GetMachineList_ReturnsJsonContentType()
     {
-        // Act
         var response = await _client.GetAsync("/api/machines");
-
-        // Assert
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
     }
-}
 
+    #endregion
+
+    #region PATCH /api/machines/{id}/location Tests
+
+    [Fact]
+    public async Task UpdateMachineLocation_Returns204NoContent_OnSuccess()
+    {
+        var request = new { location = "Construction Site Z - Test Yard" };
+
+        var response = await _client.PatchAsJsonAsync("/api/machines/1/location", request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        // Optional: verify database updated
+        var machineResponse = await _client.GetFromJsonAsync<List<Machine>>("/api/machines");
+        var machine = machineResponse.First(m => m.Id == 1);
+        Assert.Equal("Construction Site Z - Test Yard", machine.Location);
+    }
+
+    [Fact]
+    public async Task UpdateMachineLocation_Returns404_WhenMachineDoesNotExist()
+    {
+        var request = new { location = "Nowhere" };
+        var response = await _client.PatchAsJsonAsync("/api/machines/999/location", request);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+
+    public static IEnumerable<object[]> InvalidLocations =>
+    new List<object[]>
+    {
+        new object[] { "" },                   // empty
+        new object[] { "   " },                // whitespace only
+        new object[] { new string('o', 201) } // >200 chars
+    };
+
+
+    [Theory]
+    [MemberData(nameof(InvalidLocations))]
+    public async Task UpdateMachineLocation_Returns422_ForInvalidLocation(string invalidLocation)
+    {
+        var request = new { location = invalidLocation };
+        var response = await _client.PatchAsJsonAsync("/api/machines/1/location", request);
+        Assert.Equal((HttpStatusCode)422, response.StatusCode);
+    }
+
+    #endregion
+}

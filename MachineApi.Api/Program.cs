@@ -43,6 +43,8 @@ app.UseHttpsRedirection();
 // API Endpoints
 var routeGroupBuilder = app.MapGroup("/api");
 routeGroupBuilder.GetMachinesRoute();
+routeGroupBuilder.MapUpdateMachineLocation();
+
 
 app.Run();
 
